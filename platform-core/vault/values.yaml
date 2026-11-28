@@ -24,6 +24,17 @@ server:
   # Khóa Pod Vault về 2 Worker onprem-lan (không chạy trên VPS Control Plane)
   nodeSelector:
     topology.kubernetes.io/zone: onprem-lan
+  # Ưu tiên mềm worker-01 (ổ NVMe) để chia đều 2 PVC/worker; vẫn tự failover sang worker-02 khi drain
+  affinity:
+    nodeAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          preference:
+            matchExpressions:
+              - key: "kubernetes.io/hostname"
+                operator: "In"
+                values:
+                  - "worker-01"
 
   # Cấp quyền system:auth-delegator cho ServiceAccount vault để xác thực TokenReview (Kubernetes Auth)
   authDelegator:

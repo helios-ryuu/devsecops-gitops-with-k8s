@@ -84,6 +84,15 @@ prometheus:
             - matchExpressions:
                 - key: "node-role.kubernetes.io/control-plane"
                   operator: "DoesNotExist"
+        # Ưu tiên mềm worker-01 (ổ NVMe) cho TSDB Prometheus; vẫn tự failover sang worker-02 khi bảo trì
+        preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            preference:
+              matchExpressions:
+                - key: "kubernetes.io/hostname"
+                  operator: "In"
+                  values:
+                    - "worker-01"
     storageSpec:
       volumeClaimTemplate:
         spec:
