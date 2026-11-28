@@ -76,7 +76,7 @@ prometheus:
         memory: "512Mi"
       limits:
         cpu: "1500m"
-        memory: "2048Mi"
+        memory: "2560Mi"
     affinity:
       nodeAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:
@@ -139,7 +139,7 @@ grafana:
         cpu: "10m"
         memory: "64Mi"
       limits:
-        cpu: "100m"
+        cpu: "250m"
         memory: "192Mi"
   affinity:
     nodeAffinity:
