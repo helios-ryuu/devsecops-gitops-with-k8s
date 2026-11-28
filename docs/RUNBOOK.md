@@ -414,6 +414,7 @@ helm repo add cilium https://helm.cilium.io/
 helm repo update
 
 helm install cilium cilium/cilium \
+  --version 1.20.5 \
   --namespace kube-system \
   -f platform-core/cilium/values.yaml
 
@@ -464,6 +465,7 @@ helm repo add longhorn https://charts.longhorn.io
 helm repo update
 
 helm install longhorn longhorn/longhorn \
+  --version 1.13.0 \
   --namespace longhorn-system \
   --create-namespace \
   -f platform-core/longhorn/values.yaml
@@ -489,6 +491,7 @@ helm repo add hashicorp https://helm.releases.hashicorp.com
 helm repo update
 
 helm install vault hashicorp/vault \
+  --version 0.34.1 \
   --namespace vault \
   --create-namespace \
   -f platform-core/vault/values.yaml
@@ -580,6 +583,7 @@ unset VAULT_TOKEN GRAFANA_USER GRAFANA_PASS REDIS_PASS
 
 ```bash
 helm install external-secrets oci://ghcr.io/external-secrets/charts/external-secrets \
+  --version 2.15.0 \
   --namespace external-secrets \
   --create-namespace \
   -f platform-core/external-secrets/values.yaml
@@ -610,6 +614,7 @@ helm repo add traefik https://traefik.github.io/charts
 helm repo update
 
 helm install traefik traefik/traefik \
+  --version 43.0.0 \
   --namespace traefik \
   -f platform-core/traefik/values.yaml
 
@@ -633,6 +638,7 @@ helm repo add prometheus-community https://prometheus-community.github.io/helm-c
 helm repo update
 
 helm install monitoring prometheus-community/kube-prometheus-stack \
+  --version 94.2.0 \
   --namespace monitoring \
   --create-namespace \
   -f platform-core/monitoring/values.yaml
@@ -667,6 +673,7 @@ helm repo add argo https://argoproj.github.io/argo-helm
 helm repo update
 
 helm install argocd argo/argo-cd \
+  --version 10.20.0 \
   --namespace argocd \
   --create-namespace \
   -f platform-core/argocd/values.yaml
@@ -682,6 +689,7 @@ Vì `kube-prometheus-stack` đã cài xong Prometheus CRDs (`monitoring.coreos.c
 ```bash
 # Cilium + Hubble ServiceMonitors
 helm upgrade cilium cilium/cilium \
+  --version 1.20.5 \
   --namespace kube-system \
   -f platform-core/cilium/values.yaml \
   --set prometheus.serviceMonitor.enabled=true \
@@ -689,12 +697,14 @@ helm upgrade cilium cilium/cilium \
 
 # Longhorn ServiceMonitor
 helm upgrade longhorn longhorn/longhorn \
+  --version 1.13.0 \
   --namespace longhorn-system \
   -f platform-core/longhorn/values.yaml \
   --set metrics.serviceMonitor.enabled=true
 
 # ArgoCD ServiceMonitors
 helm upgrade argocd argo/argo-cd \
+  --version 10.20.0 \
   --namespace argocd \
   -f platform-core/argocd/values.yaml \
   --set server.metrics.serviceMonitor.enabled=true \

@@ -1,9 +1,11 @@
 # ==============================================================================
-# TRAEFIK HA HELM VALUES — LOADBALANCER MODE (CILIUM EBPF)
+# HELM VALUES: TRAEFIK HA — LOADBALANCER MODE (CHART 43.0.0 / APP v3.8.0, CILIUM EBPF)
 # Chart: traefik/traefik (https://traefik.github.io/charts)
 # Install:
 #   helm repo add traefik https://traefik.github.io/charts && helm repo update
-#   helm install traefik traefik/traefik -n traefik --create-namespace -f platform-core/traefik/values.yaml
+#   helm install traefik traefik/traefik --version 43.0.0 -n traefik --create-namespace -f platform-core/traefik/values.yaml
+# Upgrade:
+#   helm upgrade traefik traefik/traefik --version 43.0.0 -n traefik -f platform-core/traefik/values.yaml
 # ==============================================================================
 
 ports:
@@ -107,10 +109,17 @@ affinity:
               app.kubernetes.io/name: traefik
           topologyKey: kubernetes.io/hostname
 
+readinessProbe:
+  failureThreshold: 3
+  initialDelaySeconds: 2
+  periodSeconds: 10
+  successThreshold: 1
+  timeoutSeconds: 3
+
 resources:
   requests:
     cpu: "100m"
-    memory: "128Mi"
+    memory: "160Mi"
   limits:
-    cpu: "350m"
-    memory: "256Mi"
+    cpu: "500m"
+    memory: "384Mi"

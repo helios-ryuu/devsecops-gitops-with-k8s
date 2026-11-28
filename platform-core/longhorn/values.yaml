@@ -1,9 +1,12 @@
 # ==============================================================================
-# HELM VALUES: LONGHORN DISTRIBUTED STORAGE (2 REPLICAS TRÊN 2 WORKER)
+# HELM VALUES: LONGHORN DISTRIBUTED STORAGE (CHART 1.13.0 / APP v1.13.0, 2 REPLICAS TRÊN 2 WORKER)
 # Chart: longhorn/longhorn (https://charts.longhorn.io)
 # Install:
 #   helm repo add longhorn https://charts.longhorn.io && helm repo update
-#   helm install longhorn longhorn/longhorn -n longhorn-system --create-namespace -f platform-core/longhorn/values.yaml
+#   helm install longhorn longhorn/longhorn --version 1.13.0 -n longhorn-system --create-namespace -f platform-core/longhorn/values.yaml
+# Upgrade (giữ ServiceMonitor đã bật ở Pha 4):
+#   helm upgrade longhorn longhorn/longhorn --version 1.13.0 -n longhorn-system -f platform-core/longhorn/values.yaml \
+#     --set metrics.serviceMonitor.enabled=true
 # ==============================================================================
 
 # Khóa toàn bộ user-deployed Pods (manager, driver-deployer, global-manager, ui) về cụm 2 worker onprem-lan

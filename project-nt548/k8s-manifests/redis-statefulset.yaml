@@ -50,10 +50,10 @@ spec:
         resources:
           requests:
             cpu: 50m
-            memory: 48Mi
+            memory: 64Mi
           limits:
-            cpu: 150m
-            memory: 128Mi
+            cpu: 350m
+            memory: 192Mi
         volumeMounts:
         - name: redis-data
           mountPath: /data
@@ -67,6 +67,7 @@ spec:
             - REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping | grep -q PONG
           initialDelaySeconds: 10
           periodSeconds: 15
+          timeoutSeconds: 3
         readinessProbe:
           exec:
             command:
@@ -75,6 +76,7 @@ spec:
             - REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping | grep -q PONG
           initialDelaySeconds: 5
           periodSeconds: 10
+          timeoutSeconds: 3
       volumes:
       - name: tmp
         emptyDir:

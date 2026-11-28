@@ -1,9 +1,12 @@
 # ==============================================================================
-# HELM VALUES: CILIUM EBPF CNI, KUBE-PROXY REPLACEMENT, LB & HUBBLE UI
+# HELM VALUES: CILIUM EBPF CNI, KUBE-PROXY REPLACEMENT, LB & HUBBLE UI (CHART 1.20.5 / APP v1.20.5)
 # Chart: cilium/cilium (https://helm.cilium.io/)
 # Install:
 #   helm repo add cilium https://helm.cilium.io/ && helm repo update
-#   helm install cilium cilium/cilium -n kube-system -f platform-core/cilium/values.yaml
+#   helm install cilium cilium/cilium --version 1.20.5 -n kube-system -f platform-core/cilium/values.yaml
+# Upgrade (giữ ServiceMonitor đã bật ở Pha 4):
+#   helm upgrade cilium cilium/cilium --version 1.20.5 -n kube-system -f platform-core/cilium/values.yaml \
+#     --set prometheus.serviceMonitor.enabled=true --set hubble.metrics.serviceMonitor.enabled=true
 # ==============================================================================
 
 kubeProxyReplacement: true
@@ -33,18 +36,18 @@ operator:
   resources:
     requests:
       cpu: "50m"
-      memory: "64Mi"
+      memory: "96Mi"
     limits:
-      cpu: "250m"
-      memory: "192Mi"
+      cpu: "300m"
+      memory: "320Mi"
 
 resources:
   requests:
     cpu: "100m"
-    memory: "192Mi"
+    memory: "256Mi"
   limits:
-    cpu: "500m"
-    memory: "512Mi"
+    cpu: "1000m"
+    memory: "768Mi"
 
 # Bật serviceMonitor=true bằng `helm upgrade` sau khi Prometheus CRDs sẵn sàng ở Pha 4
 prometheus:
@@ -80,8 +83,8 @@ hubble:
         cpu: "25m"
         memory: "32Mi"
       limits:
-        cpu: "100m"
-        memory: "128Mi"
+        cpu: "200m"
+        memory: "192Mi"
   ui:
     enabled: true
     affinity: *workerAffinity
@@ -89,10 +92,10 @@ hubble:
       resources:
         requests:
           cpu: "15m"
-          memory: "32Mi"
+          memory: "48Mi"
         limits:
-          cpu: "100m"
-          memory: "96Mi"
+          cpu: "250m"
+          memory: "160Mi"
     frontend:
       resources:
         requests:

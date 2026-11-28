@@ -1,10 +1,12 @@
 # ==============================================================================
-# HELM VALUES: KUBE-PROMETHEUS-STACK
+# HELM VALUES: KUBE-PROMETHEUS-STACK (CHART 94.2.0 / APP v0.95.2 — PROMETHEUS v3.16.0 / GRAFANA v13.3.2)
 # Target: Cụm Kubernetes Hybrid kubeadm v1.37.1 (WireGuard wg0 + Cilium eBPF + Longhorn Storage)
 # Chart: prometheus-community/kube-prometheus-stack (https://prometheus-community.github.io/helm-charts)
 # Install:
 #   helm repo add prometheus-community https://prometheus-community.github.io/helm-charts && helm repo update
-#   helm install monitoring prometheus-community/kube-prometheus-stack -n monitoring --create-namespace -f platform-core/monitoring/values.yaml
+#   helm install monitoring prometheus-community/kube-prometheus-stack --version 94.2.0 -n monitoring --create-namespace -f platform-core/monitoring/values.yaml
+# Upgrade:
+#   helm upgrade monitoring prometheus-community/kube-prometheus-stack --version 94.2.0 -n monitoring -f platform-core/monitoring/values.yaml
 # ==============================================================================
 
 # Tắt các exporter thành phần control-plane để tiết kiệm RAM trên 2 Worker 8GB và bỏ kubeProxy do Cilium eBPF thay thế
@@ -56,8 +58,8 @@ kube-state-metrics:
       cpu: "25m"
       memory: "64Mi"
     limits:
-      cpu: "100m"
-      memory: "128Mi"
+      cpu: "250m"
+      memory: "256Mi"
 
 prometheus:
   enabled: true
@@ -70,11 +72,11 @@ prometheus:
         value: "45s"
     resources:
       requests:
-        cpu: "150m"
-        memory: "256Mi"
+        cpu: "200m"
+        memory: "512Mi"
       limits:
         cpu: "1500m"
-        memory: "1536Mi"
+        memory: "2048Mi"
     affinity:
       nodeAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:
@@ -106,13 +108,30 @@ grafana:
       enforce_domain: false
     dataproxy:
       timeout: 60
+  # Tăng RAM lên 1024Mi để chứa đủ heap + binary page cache của Grafana 13.3.2, tránh page-fault thrashing trên HDD
   resources:
     requests:
-      cpu: "100m"
-      memory: "256Mi"
-    limits:
-      cpu: "500m"
+      cpu: "150m"
       memory: "512Mi"
+    limits:
+      cpu: "1000m"
+      memory: "1024Mi"
+  readinessProbe:
+    httpGet:
+      path: /api/health
+      port: grafana
+    initialDelaySeconds: 15
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 5
+  sidecar:
+    resources:
+      requests:
+        cpu: "10m"
+        memory: "64Mi"
+      limits:
+        cpu: "100m"
+        memory: "192Mi"
   affinity:
     nodeAffinity:
       requiredDuringSchedulingIgnoredDuringExecution:

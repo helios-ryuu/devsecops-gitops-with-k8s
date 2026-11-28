@@ -1,10 +1,13 @@
 # ==============================================================================
-# HELM VALUES: ARGO CD — PLATFORM-CORE
+# HELM VALUES: ARGO CD — PLATFORM-CORE (CHART 10.20.0 / APP v3.6.3)
 # Target: Cụm Kubernetes Hybrid kubeadm v1.37.1 (WireGuard wg0 + Cilium eBPF + Traefik HA)
 # Chart: argo/argo-cd (https://argoproj.github.io/argo-helm)
 # Install:
 #   helm repo add argo https://argoproj.github.io/argo-helm && helm repo update
-#   helm install argocd argo/argo-cd -n argocd --create-namespace -f platform-core/argocd/values.yaml
+#   helm install argocd argo/argo-cd --version 10.20.0 -n argocd --create-namespace -f platform-core/argocd/values.yaml
+# Upgrade (giữ ServiceMonitor đã bật ở Pha 4):
+#   helm upgrade argocd argo/argo-cd --version 10.20.0 -n argocd -f platform-core/argocd/values.yaml \
+#     --set server.metrics.serviceMonitor.enabled=true --set controller.metrics.serviceMonitor.enabled=true --set repoServer.metrics.serviceMonitor.enabled=true
 # ==============================================================================
 
 global:

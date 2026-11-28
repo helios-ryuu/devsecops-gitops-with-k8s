@@ -1,9 +1,12 @@
 # ==============================================================================
-# HELM VALUES: EXTERNAL SECRETS OPERATOR (ESO — NON-HA, ONPREM-LAN)
+# HELM VALUES: EXTERNAL SECRETS OPERATOR (CHART 2.15.0 / APP v2.15.0, NON-HA, ONPREM-LAN)
 # Chart (OCI): oci://ghcr.io/external-secrets/charts/external-secrets
 # Install:
 #   helm install external-secrets oci://ghcr.io/external-secrets/charts/external-secrets \
-#     -n external-secrets --create-namespace -f platform-core/external-secrets/values.yaml
+#     --version 2.15.0 -n external-secrets --create-namespace -f platform-core/external-secrets/values.yaml
+# Upgrade:
+#   helm upgrade external-secrets oci://ghcr.io/external-secrets/charts/external-secrets \
+#     --version 2.15.0 -n external-secrets -f platform-core/external-secrets/values.yaml
 # ==============================================================================
 
 installCRDs: true
@@ -22,28 +25,28 @@ resources:
     cpu: "25m"
     memory: "64Mi"
   limits:
-    cpu: "100m"
+    cpu: "250m"
     memory: "256Mi"
 
 webhook:
   replicaCount: 1
   resources:
     requests:
-      cpu: "15m"
-      memory: "32Mi"
+      cpu: "20m"
+      memory: "48Mi"
     limits:
-      cpu: "100m"
-      memory: "128Mi"
+      cpu: "250m"
+      memory: "192Mi"
 
 certController:
   replicaCount: 1
   resources:
     requests:
-      cpu: "15m"
-      memory: "32Mi"
+      cpu: "20m"
+      memory: "48Mi"
     limits:
-      cpu: "100m"
-      memory: "128Mi"
+      cpu: "250m"
+      memory: "256Mi"
 
 serviceMonitor:
   enabled: false

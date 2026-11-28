@@ -1,9 +1,11 @@
 # ==============================================================================
-# HELM VALUES: HASHICORP VAULT STANDALONE (ON-PREM LONGHORN STORAGE)
+# HELM VALUES: HASHICORP VAULT STANDALONE (CHART 0.34.1 / APP v2.0.4, ON-PREM LONGHORN STORAGE)
 # Chart: hashicorp/vault (https://helm.releases.hashicorp.com)
 # Install:
 #   helm repo add hashicorp https://helm.releases.hashicorp.com && helm repo update
-#   helm install vault hashicorp/vault -n vault --create-namespace -f platform-core/vault/values.yaml
+#   helm install vault hashicorp/vault --version 0.34.1 -n vault --create-namespace -f platform-core/vault/values.yaml
+# Upgrade:
+#   helm upgrade vault hashicorp/vault --version 0.34.1 -n vault -f platform-core/vault/values.yaml
 # ==============================================================================
 
 global:
@@ -29,10 +31,10 @@ server:
 
   resources:
     requests:
-      cpu: "50m"
+      cpu: "100m"
       memory: "192Mi"
     limits:
-      cpu: "250m"
+      cpu: "500m"
       memory: "512Mi"
 
   standalone:
