@@ -26,7 +26,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/helios-ryuu/devsecops-gitops-with-k8s:d24c143b6c2979c09f5b7934a97f7a510ce96739
+          image: ghcr.io/helios-ryuu/devsecops-gitops-with-k8s:6028960f432796470211b5221784adaf39e9efac
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
@@ -35,7 +35,7 @@ spec:
                 name: web-config
           env:
             - name: APP_VERSION
-              value: "d24c143b"
+              value: "6028960f"
             - name: REDIS_PASSWORD
               valueFrom:
                 secretKeyRef:
