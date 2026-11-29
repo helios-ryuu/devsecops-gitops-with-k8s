@@ -2,9 +2,9 @@
 
 Tài liệu tổng hợp kết quả đo kiểm độ trễ, cân bằng tải, sức chịu tải cực hạn (load/stress test) và phân tích telemetry từ Prometheus cho hệ thống web **NT548** (`https://nt548.helios.id.vn`) trên cụm Kubernetes Hybrid.
 
-- **Thời điểm kiểm thử:** `29/11/2026` *(Đợt 1 Baseline: `10:45 – 11:05 +07`; Đợt 2 Sau tối ưu: `12:12 – 12:18 +07`)*
-- **Nền tảng kiểm thử:** Kubernetes `v1.37.1` (`kubeadm`), Cilium eBPF `1.20.5`, WireGuard `wg0`, Traefik HA `v3.8.0` (`traefik-43.0.0`), Longhorn `v1.13.0`, Next.js 16 Standalone (`app-prod`), Redis `8` (`redis-0`)
-- **Công cụ đo & giám sát:** `curl`, `hey v0.1.5`, Prometheus Proxy API & [scripts/check.sh](../scripts/check.sh)
+- **Thời điểm kiểm thử:** `29/11/2026` *(Đợt 1 Baseline: `10:45 – 11:05 +07`; Đợt 2 Redis Pool + 4 Pod: `12:12 – 12:18 +07`; Đợt 3 Traefik 1000m + HPA 2..6: `12:38 – 12:41 +07`)*
+- **Nền tảng kiểm thử:** Kubernetes `v1.37.1` (`kubeadm`), Cilium eBPF `1.20.5`, WireGuard `wg0`, Traefik HA `v3.8.0` (`traefik-43.0.0`), Longhorn `v1.13.0`, Metrics Server `3.14.0` (`v0.9.0`), Next.js 16 Standalone (`app-prod`), Redis `8` (`redis-0`)
+- **Công cụ đo & giám sát:** `curl`, `hey v0.1.5`, `kubectl top`, Prometheus Proxy API & [scripts/check.sh](../scripts/check.sh)
 
 > Các tài liệu liên quan: [README.md](../README.md) • [ARCHITECTURE.md](./ARCHITECTURE.md) • [REPORT.md](./REPORT.md) • [RUNBOOK.md](./RUNBOOK.md) • [LOG.md](./LOG.md)
 
@@ -17,12 +17,12 @@ Tài liệu tổng hợp kết quả đo kiểm độ trễ, cân bằng tải, 
 1. **End-to-End qua Cloudflare (tuyến người dùng thực tế):**
    ```text
    Client -> Cloudflare Edge (TLS Full Strict) -> <VPS_PUBLIC_IP>:443 (Cilium eBPF LB)
-          -> WireGuard wg0 -> Traefik HA (x2) -> web-deployment (x2 -> x4) -> redis-0
+          -> WireGuard wg0 -> Traefik HA (x2) -> web-deployment (2 -> 4 -> HPA 2..6) -> redis-0
    ```
 2. **Direct VIP (bỏ qua Cloudflare — đo trần thực tế của cụm):**
    ```text
    Client -> <VPS_PUBLIC_IP>:443 (Cilium eBPF LB) -> WireGuard wg0
-          -> Traefik HA (x2) -> web-deployment (x2 -> x4) -> redis-0
+          -> Traefik HA (x2) -> web-deployment (2 -> 4 -> HPA 2..6) -> redis-0
    ```
    *(Tách riêng độ trễ mạng Edge và tránh giới hạn tốc độ WAF của Cloudflare để xác định đúng điểm bão hòa phần cứng/ứng dụng của cụm.)*
 
@@ -33,9 +33,9 @@ Tài liệu tổng hợp kết quả đo kiểm độ trễ, cân bằng tải, 
 | `server-01` | Cloud VPS (`wg0: 10.100.0.1`) | `3 vCPU`, `5.7 GiB` RAM allocatable | Control Plane + Cilium eBPF LoadBalancer (`<VPS_PUBLIC_IP>/32`) |
 | `worker-01` | On-Prem NVMe (`wg0: 10.100.0.2`) | `6 vCPU`, `7.5 GiB` RAM allocatable | LAN `1 Gbps` (`10.10.0.0/24`); ping LAN sang `worker-02` đạt `0.337 ms` (`0%` loss) |
 | `worker-02` | On-Prem HDD (`wg0: 10.100.0.3`) | `6 vCPU`, `7.0 GiB` RAM allocatable | LAN `1 Gbps` (`10.10.0.0/24`); lưu PVC `redis-data-redis-0` (`1Gi` Longhorn) |
-| `traefik` | `replicas: 2` (trải đều 2 worker) | `req 100m / 160Mi`, `lim 500m / 384Mi` / Pod | Ingress HA, chấm dứt TLS Cloudflare Origin |
-| `web-deployment` | **Đợt 1:** `2` Pod (1-1)<br>**Đợt 2:** `4` Pod (2-2) | `req 50m / 96Mi`, `lim 1000m / 320Mi` / Pod | Next.js 16 Standalone (Node.js single-thread SSR); Đợt 2 dùng `topologySpreadConstraints` chia đều 2-2 |
-| `redis-0` | `replicas: 1` (`worker-02`) | `req 50m / 64Mi`, `lim 350m / 192Mi` | [app/src/lib/redis.ts](../app/src/lib/redis.ts): Đợt 1 mở TCP + `AUTH` mỗi request; **Đợt 2** dùng Persistent Socket Pool (`6` kết nối/Pod) |
+| `traefik` | `replicas: 2` (trải đều 2 worker) | **Đợt 1–2:** `lim 500m / 384Mi`<br>**Đợt 3:** `lim 1000m / 384Mi`, `bufferingSize: 100` | Ingress HA, chấm dứt TLS Cloudflare Origin |
+| `web-deployment` | **Đợt 1:** `2` Pod (1-1)<br>**Đợt 2:** `4` Pod (2-2)<br>**Đợt 3:** HPA `2..6` (3-3) | **Đợt 1–2:** `req 50m / 96Mi`<br>**Đợt 3:** `req 250m / 96Mi`, `lim 1000m / 320Mi` | Next.js 16 Standalone (Node.js single-thread SSR); chia đều hai Worker qua `topologySpreadConstraints` |
+| `redis-0` | `replicas: 1` (`worker-02`) | `req 50m / 64Mi`, `lim 350m / 192Mi` | [app/src/lib/redis.ts](../app/src/lib/redis.ts): Đợt 1 mở TCP + `AUTH` mỗi request; **Đợt 2–3** dùng Persistent Socket Pool (`6` kết nối/Pod) |
 
 ### 1.3. Ba endpoint kiểm thử
 
@@ -186,35 +186,79 @@ Tổng **90,661** requests hợp lệ ở hai mốc chuẩn `c=50` và `c=100` (
 
 ---
 
-## 6. Kết luận Sức mạnh Hạ tầng Dịch vụ & Lộ trình Mở rộng
+## 6. Kết quả Đợt 3 — Traefik `1000m` & HPA Auto-Scaling Thực chiến (`2 → 6` Pods)
 
-### 6.1. Đánh giá tổng quan 4 trụ cột hạ tầng
+Sau khi nâng cấp **Cải tiến #1** (`traefik` `limits.cpu: 1000m` + `accessLog.bufferingSize: 100`) và **Cải tiến #2** (`metrics-server 3.14.0` + `web-hpa` `2..6` Pods ngưỡng CPU `70%` + ArgoCD `RespectIgnoreDifferences=true`), nhóm tiến hành kiểm chứng thực chiến lúc `12:38 – 12:41 +07` với tổng **`93,098 / 93,098` HTTP `200 OK` (`0` lỗi, `0` timeout, `0` OOM, `0` Pod restart)**.
 
-1. **Năng lực chịu tải thực tế (Capacity):** Sau tối ưu **1A + 2**, hệ thống đạt đỉnh kiểm chứng **0% lỗi** là **1,622.6 RPS** (`/healthz`), **1,591.4 RPS** (`/ready` với Redis `PING`, `p99 = 178.4 ms`), và **300.3 RPS** (`/` Full React SSR + Redis `INCR`, `p50 = 123.2 ms`) — tăng **2.02× – 2.34×** thông lượng và giảm **2.5× – 3.3×** độ trễ đuôi so với bản gốc.
-2. **Hiệu quả triệt tiêu nút cổ chai Redis Socket:** Nhờ chuyển sang Persistent TCP Socket Pool, độ trễ Redis nội cụm giảm **~3×** (`0.89–0.95 ms` cùng node, `1.70–1.71 ms` chéo node) và khoảng cách giữa `/ready` (`1,591.4 RPS`) với `/healthz` (`1,622.6 RPS`) được thu hẹp từ `26%` xuống còn đúng **`1.9%`**.
-3. **Dư địa hạ tầng nền tảng (Infrastructure Headroom):** Ngay ở đỉnh tải >1,590 RPS, `redis-0` mới tiêu thụ `52m / 350m` (`15%`) và `5 MiB` RAM; `cilium-agent` trên cả 3 node chỉ throttle `0%–1.3%`; cả 3 node dư `3.2–5.1 GiB` RAM và `IOwait < 0.8%`. **Hạ tầng mạng Hybrid (`Cilium eBPF + WireGuard wg0 + LAN 1 Gbps`) không hề là nút cổ chai của hệ thống.**
-4. **Độ ổn định lưu trữ & Cân bằng tải:** Lưu lượng phân bổ chuẩn **~25% cho mỗi Pod** (`19/20/20/21` trên 80 reqs), Longhorn `replicas: 2` giữ `IOwait 0.12%–0.14%`, link `1 Gbps` giữa hai Worker ổn định tuyệt đối (`0` carrier drops).
+### 6.1. Diễn biến HPA Auto-Scaling thời gian thực (Full SSR `/` `c=60` trong `75s`)
 
-### 6.2. Bảng quy đổi ngưỡng vận hành khuyến nghị (Sau tối ưu `4 Pod + Redis Pool`)
+| Mốc thời gian | Trạng thái HPA `web-hpa` (`TARGET 70%`) | Số Pod sẵn sàng | Phân bố CPU/RAM từ `kubectl top pods` |
+|---|---|---:|---|
+| `t = 0s` *(trước tải)* | `cpu: 0%/70%` *(đang scale-down về min `2`)* | `3` | `2m – 3m` CPU / `40 – 42 MiB` RAM |
+| `t = +15s` | `cpu: 250%/70%` | **`5`** *(+2 Pod đang warmup)* | `213m – 599m` CPU / `74 – 82 MiB` RAM |
+| `t = +30s` | `cpu: 142%/70%` | **`6`** *(chạm trần `maxReplicas: 6`)* | `409m – 883m` CPU (`96vbr` mới lên `53m`) / `43 – 89 MiB` |
+| `t = +45s – +75s` | `cpu: 307% – 326%/70%` | **`6/6`** *(3 `worker-01` + 3 `worker-02`)* | `724m – 878m` CPU đều 6 Pod / `80 – 90 MiB` RAM |
 
-| Tuyến / Tác vụ | Ngưỡng vận hành tối ưu (p95 thấp, an toàn) | Trần verified 0% lỗi (Trước → Sau) | Giới hạn kế tiếp |
-|---|---|---|---|
-| `/healthz` (HTTP API nhẹ) | **~1,300 – 1,500 RPS** (`p50 53.3 ms`, `p95 101.5 ms`) | `1,046.5` → **`1,622.6 RPS`** (**+55%**) | CPU `traefik` (`2 × 500m`) |
-| `/ready` (API + Pooled Redis `PING`) | **~1,200 – 1,500 RPS** (`p50 54.8 ms`, `p95 98.9 ms`) | `773.4` → **`1,591.4 RPS`** (**+106%**) | CPU `traefik` (`2 × 500m`) |
-| `/` (Full Next.js SSR + Pooled Redis `INCR`) | **~240 – 280 RPS** (`p50 123.2 ms`, `p95 409.3 ms`) | `140.5` → **`300.3 RPS`** (**+114%**) | CPU React SSR (`4 × 1000m`) |
+- **Tổng kết đợt ramp-up 75s (`c=60`, Direct VIP):** **`33,092 / 33,092` HTTP `200 OK` (`100%`)**, **`440.1 RPS`**, `Avg 136.1 ms`, `p50 104.5 ms`, `p95 314.8 ms`, `p99 684.9 ms` *(tuyệt đối không rớt request nào trong lúc Pod mới tạo và khởi động)*.
 
-### 6.3. Lộ trình tối ưu & mở rộng
+### 6.2. Đo đỉnh Full SSR `/` khi HPA đạt `6` Pods & Kiểm chứng Traefik `1000m`
 
-- `[x]` **Scale ngang ứng dụng `web-deployment` (`replicas: 2 -> 4` + `topologySpreadConstraints`):** Đã triển khai & kiểm chứng tăng gấp đôi năng lực Full SSR (`140.5 -> 300.3 RPS`).
-- `[x]` **Tái sử dụng kết nối Redis (Persistent Socket Pool trong [app/src/lib/redis.ts](../app/src/lib/redis.ts)):** Đã triển khai & kiểm chứng tăng `/ready` lên `1,591.4 RPS` (gần bằng `/healthz`) và giảm 3× độ trễ Redis nội cụm.
-- `[ ]` **Mở rộng xa hơn (>1,600 RPS HTTP hoặc >300 RPS SSR):**
-  1. Tăng CPU limit của `traefik` trong [platform-core/traefik/values.yaml](../platform-core/traefik/values.yaml) từ `500m` → `1000m` (do `traefik` đạt `41.9%` throttle tại mốc `/ready >1,591 RPS`).
-  2. Cài `metrics-server` + bật `HorizontalPodAutoscaler` (`minReplicas: 2`, `maxReplicas: 6`, kèm `ignoreDifferences` trên ArgoCD) nếu cần tự động co giãn theo tải.
-  3. Bật Edge Caching / tách Static Shell + API động (`/api/visit`) qua Cloudflare Edge nếu muốn phục vụ hàng nghìn RPS cho nội dung ít biến động.
+| Endpoint (`Direct VIP`) | Concurrency | Thời lượng | Trạng thái Pod | Requests (`200 OK`) | **RPS** | **Avg** | **p50** | **p95** | **p99** |
+|---|---:|---:|---|---:|---:|---:|---:|---:|---:|
+| **`/` (Full SSR + `INCR`)** | **100** | 15s | **`6` Pods (3-3)** | **8,537 (`100%`)** | **551.8** | 176.7 ms | **139.9 ms** | **369.9 ms** | **521.7 ms** |
+| `/ready` (Pooled Redis) | 100 | 20s | `3 -> 5` Pods *(đang nở)* | 25,111 (`100%`) | 1,247.5 | 80.0 ms | 57.5 ms | 198.5 ms | 388.7 ms |
+| `/healthz` | 100 | 20s | `3 -> 5` Pods *(đang nở)* | 26,358 (`100%`) | 1,314.5 | 76.0 ms | 55.2 ms | 195.1 ms | 365.0 ms |
+
+### 6.3. Telemetry Prometheus & `kubectl top` tại đỉnh `6` Pods (`551.8 RPS` Full SSR)
+
+- **Triệt tiêu hoàn toàn throttling của `traefik`:** Cả hai Pod `traefik` (`230m` và `188m` trên limit `1000m`, RAM `109 MiB` / `71 MiB`) ghi nhận **CPU Throttled `0.0%`** (so với `41.9% / 20.9%` trước khi mở limit và bật `bufferingSize: 100`).
+- **`web-deployment` (×6) tại đỉnh SSR:** `585m – 810m` CPU/Pod (tổng **~3.97 vCPU** React SSR), CPU throttled giảm còn `22.2% – 36.9%`, RAM `84 – 94 MiB`/Pod.
+- **`redis-0` & `cilium-agent`:** `redis-0` chỉ dùng **`47m / 350m` CPU** (`0.6%` throttled, **`5 MiB`** RAM); `cilium-agent` trên `server-01` xử lý `551.8 RPS` SSR chỉ dùng `383m` (`3.1%` throttled), hai Worker `28m – 45m` (`0%` throttled).
+- **Tài nguyên sống trên 3 Node (`kubectl top nodes` ngay tại đỉnh 6 Pod SSR):**
+  - `server-01`: `940m (31%)` CPU / `3,282 MiB (56%)` RAM
+  - `worker-01`: `2,962m (49%)` CPU / `4,327 MiB (56%)` RAM
+  - `worker-02`: `2,712m (45%)` CPU / `2,532 MiB (35%)` RAM
+- **GitOps, Mạng LAN & Health Check sau đợt tải:** ArgoCD `app-prod` giữ **`Synced / Healthy`** ở `6/6` Pods (`RespectIgnoreDifferences=true` không xung đột HPA); link `1 Gbps` máy `hp` (`worker-02`) giữ `Speed: 1000Mb/s | Carrier changes: 63` (`0` lần rớt link); `scripts/check.sh` xác nhận `58/58` Pods Healthy, `43/43` APIServices Available, `9/9` Helm releases `deployed`, **`0 critical issues`**.
+
+### 6.4. Bảng tổng kết tiến hóa hiệu năng qua 3 giai đoạn (`Direct VIP`, `100%` HTTP `200 OK`)
+
+| Chỉ số đo | Giai đoạn 1: Baseline (`2 Pod`, non-pooled) | Giai đoạn 2: `4 Pod` + Redis Pool | Giai đoạn 3: `HPA 2..6` + Pool + `Traefik 1000m` | Tổng mức cải thiện (GĐ1 → GĐ3) |
+|---|---:|---:|---:|---|
+| **Full SSR `/` Peak (`c=100`)** | `140.5 RPS` (`p50 579.8 ms`, `p99 1,683 ms`) | `283.8 RPS` (`p50 232.9 ms`, `p99 1,213 ms`) | **`551.8 RPS`** (`p50 139.9 ms`, `p99 521.7 ms`) | **Gấp 3.93× (+293% RPS)**, `p50` giảm **4.1×**, `p99` giảm **3.2×** |
+| **`/ready` Peak (`c=100`, 4–5 Pod)** | `681.4 RPS` (`p99 597.5 ms`) | **`1,591.4 RPS`** (`p99 178.4 ms`) | `1,247.5 RPS` *(đang nở từ 3 Pod)* | **Gấp 2.34×**, `p99` giảm **3.3×** |
+| **`/healthz` Peak (`c=100`, 4–5 Pod)** | `1,046.5 RPS` (`p99 331.4 ms`) | **`1,622.6 RPS`** (`p99 204.0 ms`) | `1,314.5 RPS` *(đang nở từ 3 Pod)* | **Gấp 1.55×** |
+| **Độ trễ Redis nội cụm (`avg_redis`)** | `2.79 ms` / `5.14 ms` | **`0.89–0.95 ms` / `1.70–1.71 ms`** | **`0.89–0.95 ms` / `1.70–1.71 ms`** | Nhanh hơn **~3×** |
+| **`traefik` CPU Throttling ở đỉnh tải** | `1.1% – 1.6%` *(tải thấp)* | `20.9% – 41.9%` *(tải >1,590 RPS)* | **`0.0%`** *(ở 1,314 RPS & 552 SSR)* | **Triệt tiêu hoàn toàn** |
 
 ---
 
-## 7. Phụ lục: Lệnh Tái lập Benchmark
+## 7. Kết luận Sức mạnh Hạ tầng Dịch vụ & Lộ trình Mở rộng
+
+### 7.1. Đánh giá tổng quan 4 trụ cột hạ tầng
+
+1. **Năng lực chịu tải thực tế (Capacity):** Qua 3 giai đoạn tối ưu, hệ thống đạt đỉnh kiểm chứng **0% lỗi** là **1,622.6 RPS** (`/healthz`), **1,591.4 RPS** (`/ready` với Redis `PING`, `p99 = 178.4 ms`), và **551.8 RPS** (`/` Full React SSR + Redis `INCR`, `p50 = 139.9 ms`, `p99 = 521.7 ms`) — tăng gần **4 lần** năng lực xử lý trang động SSR mà không cần nâng cấp phần cứng.
+2. **Tự động co giãn chuẩn Production (Auto-Scaling):** `metrics-server` kết hợp `web-hpa` (`2 → 6` Pods) phản ứng trong **15–30 giây**, tự nhân đôi và nhân ba năng lực xử lý giữa cơn tăng tải đột ngột (`33,092` requests trong `75s`) với **0** lỗi và không xung đột ArgoCD `selfHeal`.
+3. **Dư địa hạ tầng nền tảng (Infrastructure Headroom):** Ngay ở đỉnh tải **551.8 RPS Full SSR** trên 6 Pod (`~3.97 vCPU` app), hai Worker mới sử dụng **`45% – 49%` CPU** toàn máy (`44% – 65%` RAM còn trống), VPS `server-01` dùng **`31%` CPU**, `redis-0` dùng **`47m / 350m`** (`5 MiB` RAM), và `traefik` dùng `<23%` limit mới (`0.0%` throttled).
+4. **Độ ổn định lưu trữ & Mạng LAN:** Longhorn `replicas: 2` giữ `IOwait 0.12% – 0.14%`; liên kết LAN `1 Gbps` giữa hai Worker ổn định tuyệt đối (`0` carrier drops qua hàng trăm nghìn requests stress test).
+
+### 7.2. Bảng quy đổi ngưỡng vận hành khuyến nghị (Sau tối ưu Đợt 3)
+
+| Tuyến / Tác vụ | Ngưỡng vận hành tối ưu (p95 thấp, an toàn) | Trần verified 0% lỗi (GĐ1 → GĐ3) | Giới hạn kế tiếp |
+|---|---|---|---|
+| `/healthz` (HTTP API nhẹ) | **~1,300 – 1,500 RPS** (`p50 53.3 ms`, `p95 101.5 ms`) | `1,046.5` → **`1,622.6 RPS`** | Giới hạn FD client / băng thông VPS `server-01` |
+| `/ready` (API + Pooled Redis `PING`) | **~1,200 – 1,500 RPS** (`p50 54.8 ms`, `p95 98.9 ms`) | `773.4` → **`1,591.4 RPS`** | Băng thông / `cilium-agent` VPS (`3 vCPU`) |
+| `/` (Full Next.js SSR + Pooled Redis `INCR`) | **~440 – 520 RPS** (`p50 104–140 ms`, `p95 315–370 ms`) | `140.5` → **`551.8 RPS`** (**+293%**) | Trần HPA `maxReplicas: 6` (~`50%` CPU Worker) |
+
+### 7.3. Lộ trình tối ưu & mở rộng
+
+- `[x]` **Scale ngang & Tự động co giãn (`metrics-server 3.14.0` + `web-hpa` `2..6` + ArgoCD `RespectIgnoreDifferences=true`):** Đã triển khai & kiểm chứng tự nở `3 -> 5 -> 6` Pods trong `30s`, đẩy Full SSR lên **`551.8 RPS`** (`0%` lỗi).
+- `[x]` **Tái sử dụng kết nối Redis (Persistent Socket Pool trong [app/src/lib/redis.ts](../app/src/lib/redis.ts)):** Đã triển khai & kiểm chứng tăng `/ready` lên **`1,591.4 RPS`** và giảm **~3×** độ trễ Redis nội cụm.
+- `[x]` **Mở trần Ingress (`traefik` `limits.cpu: 500m -> 1000m` + `accessLog.bufferingSize: 100`):** Đã triển khai & kiểm chứng giảm CPU throttling của `traefik` từ `41.9%` xuống **`0.0%`**.
+- `[ ]` **Mở rộng xa hơn (nếu phục vụ hàng nghìn RPS trang `/` qua Internet):** Tách Static Shell + API động (`/api/visit`) kết hợp `Cache-Control` / Cloudflare Edge Caching để giảm tải SSR xuống cụm Kubernetes.
+
+---
+
+## 8. Phụ lục: Lệnh Tái lập Benchmark
 
 ```bash
 # Cài công cụ hey (nếu chưa có)
