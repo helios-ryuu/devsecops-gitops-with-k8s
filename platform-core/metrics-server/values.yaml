@@ -1,0 +1,33 @@
+# ==============================================================================
+# HELM VALUES: METRICS SERVER (CHART 3.14.0 / APP v0.9.0 — METRICS API CHO HPA & KUBECTL TOP)
+# Target: Cụm Kubernetes Hybrid kubeadm v1.37.1 (WireGuard wg0 + Cilium eBPF)
+# Chart: metrics-server/metrics-server (https://kubernetes-sigs.github.io/metrics-server/)
+# Install:
+#   helm repo add metrics-server https://kubernetes-sigs.github.io/metrics-server/ && helm repo update
+#   helm install metrics-server metrics-server/metrics-server --version 3.14.0 -n kube-system -f platform-core/metrics-server/values.yaml
+# Upgrade:
+#   helm upgrade metrics-server metrics-server/metrics-server --version 3.14.0 -n kube-system -f platform-core/metrics-server/values.yaml
+# ==============================================================================
+
+replicas: 1
+
+# kubeadm sử dụng chứng chỉ tự ký trên Kubelet nên cần --kubelet-insecure-tls
+args:
+  - --kubelet-insecure-tls
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 48Mi
+  limits:
+    cpu: 150m
+    memory: 128Mi
+
+# Chỉ chạy trên Worker nodes, tránh lập lịch lên Control Plane VPS (server-01)
+affinity:
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: node-role.kubernetes.io/control-plane
+              operator: DoesNotExist

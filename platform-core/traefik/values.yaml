@@ -69,6 +69,8 @@ log:
 accessLog:
   enabled: true
   format: common
+  # Gom lô 100 dòng log/lần để giảm flush đồng bộ xuống đĩa (đặc biệt trên HDD worker-02)
+  bufferingSize: 100
 
 metrics:
   prometheus:
@@ -121,5 +123,5 @@ resources:
     cpu: "100m"
     memory: "160Mi"
   limits:
-    cpu: "500m"
+    cpu: "1000m"
     memory: "384Mi"
