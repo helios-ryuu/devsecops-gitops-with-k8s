@@ -6,7 +6,7 @@ metadata:
     app: web
   namespace: app-prod
 spec:
-  replicas: 2
+  replicas: 4
   minReadySeconds: 5
   selector:
     matchLabels:
@@ -107,6 +107,13 @@ spec:
                   matchLabels:
                     app: web
                 topologyKey: kubernetes.io/hostname
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: web
   strategy:
     type: RollingUpdate
     rollingUpdate:
