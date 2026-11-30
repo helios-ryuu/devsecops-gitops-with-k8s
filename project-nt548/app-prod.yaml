@@ -14,19 +14,12 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: app-prod
-  ignoreDifferences:
-    - group: apps
-      kind: Deployment
-      name: web-deployment
-      jsonPointers:
-        - /spec/replicas
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
-      - RespectIgnoreDifferences=true
     managedNamespaceMetadata:
       labels:
         policy-tier: hardened

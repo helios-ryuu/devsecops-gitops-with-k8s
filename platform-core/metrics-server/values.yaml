@@ -1,6 +1,6 @@
 # ==============================================================================
-# HELM VALUES: METRICS SERVER (CHART 3.14.0 / APP v0.9.0 — METRICS API CHO HPA & KUBECTL TOP)
-# Target: Cụm Kubernetes Hybrid kubeadm v1.37.1 (WireGuard wg0 + Cilium eBPF)
+# HELM VALUES: METRICS SERVER (CHART 3.14.0 / APP v0.9.0 — METRICS API FOR HEADLAMP & KUBECTL TOP)
+# Target: Kubernetes Hybrid Cluster kubeadm v1.37.1 (WireGuard wg0 + Cilium eBPF)
 # Chart: metrics-server/metrics-server (https://kubernetes-sigs.github.io/metrics-server/)
 # Install:
 #   helm repo add metrics-server https://kubernetes-sigs.github.io/metrics-server/ && helm repo update

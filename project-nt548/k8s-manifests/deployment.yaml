@@ -62,7 +62,7 @@ spec:
               mountPath: /app/.next/cache
           resources:
             requests:
-              cpu: 250m
+              cpu: 50m
               memory: 96Mi
             limits:
               cpu: 1000m
