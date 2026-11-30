@@ -7,3 +7,5 @@ vault-init-keys*
 *unseal-key*
 .~*
 ~$*
+scripts/benchmark-raw-*.log
+scripts/benchmark-report-*.md
