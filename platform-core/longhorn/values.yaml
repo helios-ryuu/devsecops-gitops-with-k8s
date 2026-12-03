@@ -34,11 +34,12 @@ longhornGlobalManager:
 longhornUI:
   replicas: 1
 
+# Giữ attacher/provisioner=2 (có PDB min:1 để không chặn kubectl drain); hạ resizer/snapshotter=1 (không có PDB, giảm Pod & watch/lease)
 csi:
   attacherReplicaCount: 2
   provisionerReplicaCount: 2
-  resizerReplicaCount: 2
-  snapshotterReplicaCount: 2
+  resizerReplicaCount: 1
+  snapshotterReplicaCount: 1
 
 # Bật serviceMonitor=true bằng `helm upgrade` sau khi Prometheus CRDs sẵn sàng ở Pha 4
 metrics:
