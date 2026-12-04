@@ -116,6 +116,16 @@ Toàn bộ **11 lượt chạy** (`138,585` requests) đều đạt **0 Non-200*
 - **Post-Check HTTP:** `https://nt548.helios.id.vn/ready` → `200`, `/` → `200`
 - **Verdict từ `check.sh`:** `[VERDICT] Cluster check passed: 0 critical issues detected.`
 
+### 5.4. Ảnh chụp vận hành dài hạn sau tinh chỉnh (`2026-12-04 08:36 +07`)
+
+Sau đợt tinh chỉnh ngày `2026-12-03` (giảm `csi-resizer` và `csi-snapshotter` từ `2 -> 1`, chuyển mềm `argocd-application-controller-0` sang `worker-02`), cụm chạy liên tục 21 giờ với `52/52` Pods Ready, **`0` Warning events**, **`0` OOMKilled** và **`+0` restarts**:
+
+| Node | CPU Req / Lim | MEM Req / Lim | Live CPU | Live Memory | Pods |
+| --- | :---: | :---: | :---: | :---: | :---: |
+| `server-01` (`3c / 5.7Gi`) | `800m (27%)` / `1300m (43%)` | `452Mi (8%)` / `1344Mi (23%)` | `404m (13%)` | `3442Mi (59%)` | `7/110 (6%)` |
+| `worker-01` (`6c / 7.5Gi`) | `1640m (27%)` / `7100m (118%)` | `2138Mi (28%)` / `7018Mi (91%)` | `591m (10%)` | `3668Mi (48%)` | `22/110 (20%)` |
+| `worker-02` (`6c / 7Gi`) | `1715m (29%)` / `6950m (116%)` | `1646Mi (23%)` / `5898Mi (82%)` | `439m (7%)` | `2523Mi (35%)` | `23/110 (20%)` |
+
 ---
 
 ## 6. Nhận định nút cổ chai & Hướng dẫn tái lập

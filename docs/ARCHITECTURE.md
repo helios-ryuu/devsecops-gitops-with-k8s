@@ -181,23 +181,50 @@ Sơ đồ dưới đây mô tả trực tiếp trạng thái hệ thống mới 
 
 ### 4.1. Ngân sách RAM (VPS 6GB & 2 Workers 8GB/máy)
 
-> **Tài nguyên khả dụng thực tế:** `server-01` (VPS 6GB RAM) còn **~5.78 GiB** khả dụng (theo biểu đồ Grafana thực tế, Control Plane + Cilium Agent + `node-exporter` dùng **~1.9 – 2.0 GiB**, dư **~3.8 – 3.9 GiB**). Hai Worker 8GB còn **~7.6 GB** (`worker-01`) và **~7.1 GB** (`worker-02`) khả dụng (~14.7 GB tổng 2 Workers). Để vừa ngân sách RAM, toàn bộ thành phần nền singleton (`Prometheus`, `Grafana`, `ArgoCD`, `Kyverno`, `Vault`, `ESO`) giữ `replicas: 1`, tắt `dex`/`notifications`/`alertmanager`, tắt `Vault injector`, tắt `Kyverno background/cleanup/reports` và đặt `applicationSet.replicas: 0`.
+> **Tài nguyên khả dụng & đo đạc thực tế (`2026-12-04 08:36 +07`, `52/52` Pods Ready, `0` Warning, `0` OOMKilled):**
+> - `server-01` (VPS 6GB RAM, `3c / 5.7Gi` allocatable): tiêu thụ thực tế **`3442Mi` (`59%`, `~3.36 GiB`)** RAM và **`404m` (`13%`)** CPU (dư **`~2.3 GiB`** RAM; riêng `kube-apiserver` chiếm `1999Mi`, `cilium-operator` chạy trực tiếp trên Control Plane).
+> - `worker-01` (`6c / 7.5Gi` allocatable): tiêu thụ **`3668Mi` (`48%`, `~3.58 GiB`)** RAM và **`591m` (`10%`)** CPU (dư **`~3.9 GiB`**).
+> - `worker-02` (`6c / 7Gi` allocatable): tiêu thụ **`2523Mi` (`35%`, `~2.46 GiB`)** RAM và **`439m` (`7%`)** CPU (dư **`~4.5 GiB`**).
+> - Tổng 2 Workers (`14.5Gi` khả dụng): dùng thực tế **`6191Mi` (`~6.05 GiB`)** — trung bình `~3.02 GiB`/máy, dư `>58%` bộ nhớ khả dụng. Để vừa ngân sách RAM mà vẫn đủ observability cho Headlamp, cụm bật `metrics-server` (`kube-system`), giữ các thành phần singleton (`Prometheus`, `Grafana`, `ArgoCD`, `Kyverno`, `Vault`, `ESO`) ở `replicas: 1`, giảm `csi-resizer` & `csi-snapshotter` về `1` replica, tắt `dex`/`notifications`/`alertmanager`, tắt `Vault injector`, tắt `Kyverno background/cleanup/reports` và đặt `applicationSet.replicas: 0`.
 
 | Thành phần | Tầng | Cơ chế phân bổ | RAM thực tế tổng 2 Workers | Trung bình / 1 Worker (8GB) | Sau thu hồi Tầng 2 / Worker |
 |---|---|---|---|---:|---:|
 | Phần cứng / Kernel mặc định | Host | Cả 2 Worker (~400–900MB/máy) | ~1.3 GB | ~0.65 GB | ~0.65 GB |
 | OS + `containerd` + `kubelet` + `wg0` | Core | Cả 2 Worker | ~0.70 – 0.90 GB | ~0.35 – 0.45 GB | ~0.35 – 0.45 GB |
-| Cilium Agent (x2) + Operator/Hubble/CoreDNS (1) | Core | `kube-system` | ~0.50 – 0.70 GB | ~0.25 – 0.35 GB | ~0.25 – 0.35 GB |
+| Cilium Agent (x2) + Hubble/CoreDNS + `metrics-server` | Core | `kube-system` (`cilium-operator` trên `server-01`) | ~0.50 – 0.70 GB | ~0.25 – 0.35 GB | ~0.25 – 0.35 GB |
 | Traefik HA (`replicas: 2`, AntiAffinity) | Core | `traefik` (1 Pod/máy) | ~0.15 – 0.25 GB | ~0.08 – 0.13 GB | ~0.08 – 0.13 GB |
-| Longhorn (`replicas: 2` trên 2 Worker) | Core | `longhorn-system` | ~1.00 – 1.50 GB | ~0.50 – 0.75 GB | ~0.45 – 0.70 GB |
-| `kube-prometheus-stack` (Prometheus + Grafana) | Core | `monitoring` (Singleton) | ~0.80 – 1.20 GB | ~0.40 – 0.60 GB | ~0.40 – 0.60 GB |
-| ArgoCD (`dex/notifications: false`, `applicationSet.replicas: 0`) | Core | `argocd` (Singleton) | ~0.50 – 0.80 GB | ~0.25 – 0.40 GB | ~0.25 – 0.40 GB |
-| HashiCorp Vault (Standalone, Longhorn `2Gi`, `injector: false`) | Core | `vault` (Singleton) | ~0.20 – 0.35 GB | ~0.10 – 0.18 GB | ~0.10 – 0.18 GB |
+| Longhorn (`replicas: 2`, `resizer/snapshotter: 1`) | Core | `longhorn-system` | ~0.95 – 1.40 GB | ~0.48 – 0.70 GB | ~0.43 – 0.65 GB |
+| `kube-prometheus-stack` (Prometheus 7d + Grafana) | Core | `monitoring` (Singleton) | ~1.95 – 2.30 GB | ~0.98 – 1.15 GB | ~0.98 – 1.15 GB |
+| ArgoCD (`dex/notifications: false`, `applicationSet.replicas: 0`) | Core | `argocd` (Singleton) | ~0.40 – 0.65 GB | ~0.20 – 0.33 GB | ~0.20 – 0.33 GB |
+| HashiCorp Vault (Standalone, Longhorn `2Gi`, `injector: false`) | Core | `vault` (Singleton) | ~0.15 – 0.30 GB | ~0.08 – 0.15 GB | ~0.08 – 0.15 GB |
 | External Secrets Operator (ESO: controller/webhook/cert) | Core | `external-secrets` (Singleton) | ~0.12 – 0.18 GB | ~0.06 – 0.09 GB | ~0.06 – 0.09 GB |
 | Kyverno (`admissionController` `replicas: 1`, 4 rules) | Core | `kyverno` (Singleton) | ~0.15 – 0.25 GB | ~0.08 – 0.13 GB | ~0.08 – 0.13 GB |
 | **GitHub Actions Nightly GHCR Audit (`0 0 * * *`)** | **Project** | GitHub Runner | **0 MB** | **0 MB** | **0 MB** |
 | **App `app-prod` (`web-deployment` x2 & `redis-0`)** | **Project** | `app-prod` | ~0.25 – 0.40 GB | ~0.13 – 0.20 GB | **0 GB** |
-| **TỔNG CỘNG (tính cả ~0.65 GB/máy mặc định)** | | | **~5.7 – 7.9 GB** *(trên 16GB)* | **~2.85 – 3.95 GB** *(dư ~4.0–5.1 GB)* | **~2.7 – 3.75 GB** |
+| **TỔNG THỰC ĐO TRÊN 2 WORKER (Live `2026-12-04`)** | | | **`6191Mi` (`~6.05 GiB` / `14.5Gi`)** | **`~3.02 GiB`** *(dư `>58%`)* | **~2.8 – 3.5 GiB** |
+
+#### Phân bổ & Mức chiếm dụng thực tế theo Node (`2026-12-04 08:36 +07`, `52/52` Pods, `0` Warning, `0` OOMKilled)
+
+| Node | CPU Alloc | CPU Req / Lim | MEM Alloc | MEM Req / Lim | Live CPU | Live Memory | Pods |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `server-01` | `3c` | `800m (27%)` / `1300m (43%)` | `5.7Gi` | `452Mi (8%)` / `1344Mi (23%)` | `404m (13%)` | `3442Mi (59%)` | `7/110 (6%)` |
+| `worker-01` | `6c` | `1640m (27%)` / `7100m (118%)` | `7.5Gi` | `2138Mi (28%)` / `7018Mi (91%)` | `591m (10%)` | `3668Mi (48%)` | `22/110 (20%)` |
+| `worker-02` | `6c` | `1715m (29%)` / `6950m (116%)` | `7Gi` | `1646Mi (23%)` / `5898Mi (82%)` | `439m (7%)` | `2523Mi (35%)` | `23/110 (20%)` |
+
+#### Top 10 Pod chiếm RAM cao nhất (`kubectl top`, `2026-12-04 08:36 +07`)
+
+| Namespace | Pod | CPU | Memory | Ghi chú |
+| --- | --- | :---: | :---: | --- |
+| `kube-system` | `kube-apiserver-server-01` | `176m` | `1999Mi` | API Server trên `server-01` |
+| `monitoring` | `prometheus-monitoring-kube-prometheus-prometheus-0` | `53m` | `1453Mi` | Đỉnh `1665Mi` khi truy vấn Grafana range 7 ngày (`limits: 2560Mi`) |
+| `monitoring` | `monitoring-grafana-5f8567c97f-4plgr` | `26m` | `532Mi` | Đỉnh `613Mi` khi mở dashboard 7 ngày (`limits: 1024Mi`) |
+| `kube-system` | `cilium-z8bff` | `71m` | `318Mi` | Cilium eBPF agent (`worker-02`) |
+| `argocd` | `argocd-application-controller-0` | `36m` | `304Mi` | Đã cân bằng sang `worker-02` cùng cụm `argocd-*` |
+| `longhorn-system` | `longhorn-manager-mp7zz` | `28m` | `235Mi` | Longhorn manager (`worker-01`) |
+| `kube-system` | `kube-controller-manager-server-01` | `25m` | `192Mi` | Control Plane (`server-01`) |
+| `longhorn-system` | `instance-manager-658dbf10a81ee130163ffe38b00cfc30` | `70m` | `187Mi` | Longhorn engine runtime (`worker-01`) |
+| `longhorn-system` | `longhorn-manager-4v84l` | `16m` | `184Mi` | Longhorn manager (`worker-02`) |
+| `kube-system` | `etcd-server-01` | `66m` | `183Mi` | `etcd` mã hóa `aescbc` (`server-01`) |
 
 ### 4.2. Quy hoạch IP, Cổng SSH, Ổ đĩa & Tên miền
 

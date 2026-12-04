@@ -389,12 +389,12 @@ Toàn bộ địa chỉ mạng, cổng SSH và tên miền được quy hoạch 
 | Tên miền ứng dụng | Cloudflare Proxy | `nt548.*` | `CNAME` tới `vps.*` (Proxied), SSL `Full (Strict)` |
 | Tên miền quản trị | Cloudflare Zero Trust | `argocd.*`, `grafana.*`, `hubble.*` | `CNAME` tới `vps.*` (Proxied) kèm chính sách `Kubernetes Cluster Admin` (Email OTP) |
 
-Để toàn bộ ngăn xếp DevSecOps chạy vừa vặn trên 1 VPS 6 GB và 2 Worker 8 GB (khả dụng thực tế khoảng 5.78 GiB trên VPS và khoảng 14.7 GB tổng 2 Worker), nhóm tối ưu ngân sách RAM theo năm điểm chính:
-- Giữ `server-01` với nhãn `NoSchedule` chỉ chạy Control Plane và tác nhân mạng (~1.9 đến 2.0 GiB RAM, còn dư ~3.8 đến 3.9 GiB).
+Để toàn bộ ngăn xếp DevSecOps chạy vừa vặn trên 1 VPS 6 GB và 2 Worker 8 GB (khả dụng thực tế `5.7Gi` trên VPS và `14.5Gi` tổng 2 Worker), nhóm tối ưu ngân sách RAM theo năm điểm chính:
+- Giữ `server-01` với nhãn `NoSchedule` chỉ chạy Control Plane và tác nhân mạng (~`3.36 GiB` RAM, tức `59%`, còn dư khoảng `2.3 GiB`).
 - Đặt `replicas: 1` cho các dịch vụ nền đơn lẻ (`Prometheus`, `Grafana`, `ArgoCD`, `Vault`, `ESO`, `Kyverno`) và khóa về `zone=onprem-lan`; riêng `Traefik` chạy 2 bản sao để bảo đảm HA.
 - Tắt các mô đun chưa cần thiết: tắt `Envoy` trên Cilium, tắt `dex`/`notifications`/`alertmanager`, đặt `applicationSet.replicas: 0`, tắt `Vault injector` và tắt bộ tạo báo cáo nền của Kyverno.
 - Giữ bốn giao diện nội bộ (Vault UI `:8200`, Longhorn UI `:8080`, Prometheus UI `:9090`, Traefik Dashboard `:9000`) ở chế độ truy cập qua `kubectl port-forward`.
-- Đẩy tác vụ quét CVE hằng đêm ra GitHub Runner (`0 MB` RAM cụm). Tổng mức dùng thực tế trên cả 2 Worker đạt khoảng 5.7 đến 7.9 GB (trung bình 2.85 đến 3.95 GB mỗi máy), còn dư hơn 50% RAM dự phòng.
+- Đẩy tác vụ quét CVE hằng đêm ra GitHub Runner (`0 MB` RAM cụm). Tổng mức dùng thực tế trên cả 2 Worker đạt khoảng `6.05 GiB` (gồm `48%` trên `worker-01` và `35%` trên `worker-02`, trung bình ~`3.02 GiB` mỗi máy), dư hơn `58%` RAM dự phòng.
 
 Về **đánh đổi thiết kế (Trade-offs)** trong giới hạn đồ án: node `server-01` là điểm lỗi đơn (SPOF) cho Control Plane và VIP biên; `redis-0` chạy đơn bản sao với ổ đĩa `RWO` ưu tiên bảo toàn dữ liệu (`RPO = 0`) nên chấp nhận gián đoạn ngắn 30 đến 60 giây khi chuyển node; Monorepo kết hợp `[skip ci]` giúp gọn cho nhóm nhỏ; và Vault cấu hình 1 khóa mở nên cần 1 lệnh `unseal` thủ công sau khi máy chủ khởi động lại.
 
@@ -586,7 +586,7 @@ Nhằm bảo đảm quá trình kiểm thử lặp lại an toàn và nhất qu�
 
 Qua theo dõi vận hành trên Grafana, Hubble UI và kiểm tra biên mạng:
 
-- **Tài nguyên thực tế trên Grafana (`https://grafana.*`):** Node `server-01` tiêu thụ ổn định ~1.9 đến 2.0 GiB trên 5.78 GiB RAM khả dụng; hai nodes Worker dùng trung bình ~2.85 đến 3.95 GB mỗi máy (trên 8 GB), dư hơn 50% bộ nhớ dự phòng. Toàn bộ số liệu từ `node-exporter`, Cilium/Hubble, Traefik, Longhorn (`:9500`) và ArgoCD đều hiển thị đầy đủ.
+- **Tài nguyên thực tế trên Grafana (`https://grafana.*`):** Node `server-01` tiêu thụ ổn định ~`3.36 GiB` (`59%`) trên `5.7Gi` RAM khả dụng; hai nodes Worker dùng ~`3.58 GiB` (`48%`) ở `worker-01` và ~`2.46 GiB` (`35%`) ở `worker-02`, CPU toàn cụm ở mức `7–13%`, dư hơn `58%` bộ nhớ dự phòng trên hai Worker. Toàn bộ số liệu từ `node-exporter`, Cilium/Hubble, Traefik, Longhorn (`:9500`) và ArgoCD đều hiển thị đầy đủ.
 
 > **[Vị trí chèn Hình 4.18]**
 > *Hướng dẫn lấy/chụp ảnh:* Chụp Dashboard tổng quan tài nguyên Node trên Grafana (`https://grafana.*`).
@@ -611,7 +611,7 @@ Qua theo dõi vận hành trên Grafana, Hubble UI và kiểm tra biên mạng:
 Sau hơn năm tuần triển khai và kiểm thử, Nhóm 6 đã hoàn thành đầy đủ các mục tiêu đặt ra:
 
 - **Vận hành thành công hạ tầng Kubernetes Hybrid tối ưu chi phí:** Nối thông 1 VPS 6 GB RAM với 2 máy nội bộ 8 GB RAM qua WireGuard `wg0` và Cilium eBPF, định tuyến trực tiếp `/32` qua LAN 1 Gbps (độ trễ dưới 1 ms) và chuyển CoreDNS về Worker để tăng tốc phân giải DNS nội bộ.
-- **Triển khai trọn vẹn kiến trúc hai tầng tiết kiệm tài nguyên:** Tách biệt nền tảng Tầng 1 cố định và ứng dụng Tầng 2 thu hồi sạch, tối ưu toàn bộ hệ sinh thái để tiêu thụ dưới 50% RAM khả dụng trên mỗi Worker.
+- **Triển khai trọn vẹn kiến trúc hai tầng tiết kiệm tài nguyên:** Tách biệt nền tảng Tầng 1 cố định và ứng dụng Tầng 2 thu hồi sạch, tối ưu toàn bộ hệ sinh thái để tiêu thụ dưới 50% RAM khả dụng trên mỗi Worker (`48%` trên `worker-01` và `35%` trên `worker-02`).
 - **Xây dựng phòng thủ đa lớp khép kín:** Kết hợp cổng CI sớm (`Gitleaks`, `Trivy`, `kubeconform`), Cloudflare Zero Trust, tường lửa Cloud NSG, mã hóa `etcd` (`aescbc`), quản lý bí mật không khóa tĩnh qua Vault và ESO, 4 luật Kyverno CEL và NetworkPolicy cô lập Redis.
 - **Kiểm chứng thực nghiệm thành công sáu kịch bản:** Khẳng định khả năng chặn lỗi tự động, cập nhật `RollingUpdate` và hoàn tác qua Git đạt 0% downtime, chịu lỗi Traefik HA, bảo toàn dữ liệu Redis trên Longhorn (`RPO = 0`), mở khóa phục hồi Vault sau eviction kèm đồng bộ ESO và quét CVE ban đêm không tốn RAM cụm.
 
